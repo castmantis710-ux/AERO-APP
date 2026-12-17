@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # 1. Get GitHub source code
+      # 1. Download GitHub repository
       - name: Checkout Repository
         uses: actions/checkout@v4
 
@@ -30,35 +30,40 @@ jobs:
         run: |
           echo "Checking AERO project..."
           ls -la
+
           test -f package.json
           test -f capacitor.config.ts
           test -f index.html
           test -d src
 
-      # 3. Setup Node.js
+          echo "AERO project files verified."
+
+      # 3. Install Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
 
-      # 4. Setup Java
+      # 4. Install Java JDK
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
 
-      # 5. Install dependencies
+      # 5. Install Android SDK
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+
+      # 6. Install project dependencies
       - name: Install Dependencies
         run: npm install
 
-      # 6. Build React application
+      # 7. Build React application
       - name: Build AERO Web App
         run: npm run build
-
-      # 7. Install Android SDK
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
 
       # 8. Create Android project if missing
       - name: Create Android Project
@@ -67,18 +72,31 @@ jobs:
             npx cap add android
           fi
 
-      # 9. Sync Capacitor
+      # 9. Synchronize Capacitor
       - name: Sync Android Project
         run: npx cap sync android
 
-      # 10. Build APK
+      # 10. Build Android APK
       - name: Build AERO Debug APK
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      # 11. Upload APK
+      # 11. Verify APK
+      - name: Verify APK
+        run: |
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+
+          if [ ! -f "$APK" ]; then
+            echo "ERROR: APK was not generated."
+            exit 1
+          fi
+
+          echo "AERO APK generated successfully."
+          ls -lh "$APK"
+
+      # 12. Upload APK to GitHub
       - name: Upload AERO APK
         uses: actions/upload-artifact@v4
         with:
